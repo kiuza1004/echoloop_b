@@ -1,0 +1,88 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    background-color: #070b0f;
+    color: #f1f5f9;
+    font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR',
+      'Segoe UI', Roboto, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: contain;
+  }
+
+  button,
+  [role='button'],
+  input[type='range'] {
+    touch-action: manipulation;
+  }
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+/* Custom studio range sliders optimized for mobile thumb control */
+input[type='range'].echo-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 26px;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type='range'].echo-slider:focus {
+  outline: none;
+}
+
+input[type='range'].echo-slider::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: #1e293b;
+}
+
+input[type='range'].echo-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -7px;
+  border-radius: 9999px;
+  background: #34d399;
+  border: 2px solid #070b0f;
+  box-shadow: 0 0 10px rgba(16, 185, 129, 0.55);
+  transition: transform 0.12s ease;
+}
+
+input[type='range'].echo-slider:active::-webkit-slider-thumb {
+  transform: scale(1.18);
+  background: #6ee7b7;
+}
+
+input[type='range'].echo-slider::-moz-range-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: #1e293b;
+}
+
+input[type='range'].echo-slider::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background: #34d399;
+  border: 2px solid #070b0f;
+  box-shadow: 0 0 10px rgba(16, 185, 129, 0.55);
+}
+
+input[type='range'].echo-slider-amber::-webkit-slider-thumb {
+  background: #fbbf24;
+  box-shadow: 0 0 8px rgba(251, 191, 36, 0.5);
+}
+
+input[type='range'].echo-slider-amber::-moz-range-thumb {
+  background: #fbbf24;
+  box-shadow: 0 0 8px rgba(251, 191, 36, 0.5);
+}
