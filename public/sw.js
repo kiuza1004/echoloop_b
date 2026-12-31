@@ -1,4 +1,4 @@
-const CACHE_NAME = 'echoloop-mic-v1';
+const CACHE_NAME = 'echoloop-mic-v2';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

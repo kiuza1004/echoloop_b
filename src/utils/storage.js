@@ -8,6 +8,8 @@ export const DEFAULT_SETTINGS = {
   model: 'gemini-flash-latest',
   autoAnalyze: true,
   voiceFilter: true,
+  micMode: 'speaker', // 'speaker' (echoCancellation off) | 'voice' (WebRTC NS/EC/AGC on)
+  playbackGain: 1.0, // 1.0 (100%) ~ 3.0 (300%)
 };
 
 export function loadSettings() {
@@ -15,6 +17,7 @@ export function loadSettings() {
     const raw = window.localStorage.getItem(SETTINGS_KEY);
     if (!raw) return { ...DEFAULT_SETTINGS };
     const parsed = JSON.parse(raw);
+    const parsedGain = Number(parsed?.playbackGain);
     return {
       ...DEFAULT_SETTINGS,
       ...parsed,
@@ -26,6 +29,13 @@ export function loadSettings() {
           : DEFAULT_SETTINGS.model,
       autoAnalyze: typeof parsed?.autoAnalyze === 'boolean' ? parsed.autoAnalyze : true,
       voiceFilter: typeof parsed?.voiceFilter === 'boolean' ? parsed.voiceFilter : true,
+      micMode: ['speaker', 'voice'].includes(parsed?.micMode)
+        ? parsed.micMode
+        : DEFAULT_SETTINGS.micMode,
+      playbackGain:
+        Number.isFinite(parsedGain) && parsedGain >= 1.0 && parsedGain <= 3.0
+          ? Math.round(parsedGain * 10) / 10
+          : DEFAULT_SETTINGS.playbackGain,
     };
   } catch {
     return { ...DEFAULT_SETTINGS };

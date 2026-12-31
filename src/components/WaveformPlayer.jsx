@@ -13,6 +13,7 @@ import {
 import { formatTime } from '../utils/audioProcessing';
 
 const SPEED_OPTIONS = [0.5, 0.65, 0.8, 1.0];
+const GAIN_PRESETS = [1.0, 1.5, 2.0, 3.0];
 
 export default function WaveformPlayer({
   isRecording,
@@ -25,6 +26,8 @@ export default function WaveformPlayer({
   currentTime,
   isPlaying,
   playbackRate,
+  playbackGain = 1.0,
+  micMode = 'speaker',
   loopEnabled,
   loopStart,
   loopEnd,
@@ -33,6 +36,8 @@ export default function WaveformPlayer({
   onTogglePlay,
   onSeek,
   onSpeedChange,
+  onPlaybackGainChange,
+  onMicModeChange,
   onToggleLoop,
   onLoopStartChange,
   onLoopEndChange,
@@ -232,7 +237,9 @@ export default function WaveformPlayer({
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
           <span className="inline-flex items-center gap-1 text-emerald-300">
             <ShieldCheck className="h-3.5 w-3.5" />
-            노이즈 억제 · 에코 제거 · 자동 게인 활성
+            {micMode === 'voice'
+              ? '노이즈 억제 · 에코 제거 · 자동 게인 활성'
+              : '스피커 원음 수음 (에코 제거 OFF · 자음 보존)'}
           </span>
           <span>5~15초 대사 권장 · 정지 버튼으로 종료</span>
         </div>
@@ -253,15 +260,48 @@ export default function WaveformPlayer({
           하단 중앙의 <strong className="text-emerald-300">녹음 버튼</strong>을 눌러 5~10초만
           녹음하거나, 보유한 오디오 파일을 불러와 느리게 구간 반복하고 AI로 분석할 수 있습니다.
         </p>
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5">
+        <div className="mt-4 rounded-xl border border-slate-800/90 bg-obsidian-850/70 p-2.5 text-left">
+          <div className="mb-1.5 flex items-center justify-between text-[11px]">
+            <span className="font-semibold text-slate-300">마이크 수음 모드</span>
+            <span className="text-slate-400">
+              {micMode === 'speaker' ? 'TV·스피커 녹음 권장' : '시끄러운 주변 소음 억제'}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              onClick={() => onMicModeChange?.('speaker')}
+              className={`rounded-lg px-2.5 py-2 text-xs font-semibold transition ${
+                micMode === 'speaker'
+                  ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/45'
+                  : 'bg-obsidian-900 text-slate-400 ring-1 ring-slate-800 hover:text-slate-200'
+              }`}
+            >
+              스피커 원음 (추천)
+            </button>
+            <button
+              type="button"
+              onClick={() => onMicModeChange?.('voice')}
+              className={`rounded-lg px-2.5 py-2 text-xs font-semibold transition ${
+                micMode === 'voice'
+                  ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/45'
+                  : 'bg-obsidian-900 text-slate-400 ring-1 ring-slate-800 hover:text-slate-200'
+              }`}
+            >
+              잡음·에코 억제
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
           <span className="inline-flex items-center gap-1 rounded-full bg-obsidian-850 px-2.5 py-1 text-[11px] text-emerald-300 ring-1 ring-emerald-500/20">
-            <ShieldCheck className="h-3 w-3" /> 주변 잡음 억제
+            <ShieldCheck className="h-3 w-3" /> RMS 음량 자동 보정
           </span>
           <span className="inline-flex items-center gap-1 rounded-full bg-obsidian-850 px-2.5 py-1 text-[11px] text-slate-300 ring-1 ring-slate-800">
             <Repeat className="h-3 w-3 text-emerald-400" /> A-B 무한 반복
           </span>
           <span className="inline-flex items-center gap-1 rounded-full bg-obsidian-850 px-2.5 py-1 text-[11px] text-slate-300 ring-1 ring-slate-800">
-            <Sparkles className="h-3 w-3 text-emerald-400" /> 초고속 음절 분석
+            <Sparkles className="h-3 w-3 text-emerald-400" /> 최대 300% 출력 증폭
           </span>
         </div>
       </section>
@@ -370,6 +410,49 @@ export default function WaveformPlayer({
             );
           })}
         </div>
+      </div>
+
+      {/* Output Volume Boost (100% ~ 300%) */}
+      <div className="mt-3 rounded-xl border border-slate-800/90 bg-obsidian-850/70 px-3 py-2.5">
+        <div className="mb-1.5 flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-200">
+            <Volume2 className="h-3.5 w-3.5 text-emerald-400" />
+            출력 볼륨 증폭
+            <span className="font-mono text-emerald-300">{Math.round(playbackGain * 100)}%</span>
+          </span>
+          <div className="flex items-center gap-1">
+            {GAIN_PRESETS.map((preset) => {
+              const active = Math.abs(playbackGain - preset) < 0.05;
+              return (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => onPlaybackGainChange?.(preset)}
+                  className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] font-semibold transition ${
+                    active
+                      ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/40'
+                      : 'bg-obsidian-900 text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {Math.round(preset * 100)}%
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <input
+          type="range"
+          min={1.0}
+          max={3.0}
+          step={0.1}
+          value={playbackGain}
+          onChange={(e) => onPlaybackGainChange?.(Number(e.target.value))}
+          aria-label="출력 볼륨 증폭 비율"
+          className="echo-slider"
+        />
+        <p className="mt-0.5 text-[10px] text-slate-400">
+          리미터 보호 하에 작은 녹음도 최대 3배까지 증폭합니다. (iOS에서 수화기로 작게 나면 새로고침 또는 무음모드 확인)
+        </p>
       </div>
 
       {/* A-B Loop Range Sliders */}

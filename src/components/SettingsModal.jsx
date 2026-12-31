@@ -24,6 +24,7 @@ export default function SettingsModal({
   const [model, setModel] = useState(settings.model || 'gemini-flash-latest');
   const [autoAnalyze, setAutoAnalyze] = useState(settings.autoAnalyze ?? true);
   const [voiceFilter, setVoiceFilter] = useState(settings.voiceFilter ?? true);
+  const [micMode, setMicMode] = useState(settings.micMode || 'speaker');
   const [showKey, setShowKey] = useState(false);
 
   const [checkingModels, setCheckingModels] = useState(false);
@@ -37,6 +38,7 @@ export default function SettingsModal({
       setModel(settings.model || 'gemini-flash-latest');
       setAutoAnalyze(settings.autoAnalyze ?? true);
       setVoiceFilter(settings.voiceFilter ?? true);
+      setMicMode(settings.micMode || 'speaker');
       setModelStatus('');
     }
   }, [isOpen, settings]);
@@ -70,6 +72,8 @@ export default function SettingsModal({
       model: model.trim() || 'gemini-flash-latest',
       autoAnalyze,
       voiceFilter,
+      micMode,
+      playbackGain: settings.playbackGain ?? 1.0,
     });
   };
 
@@ -217,6 +221,43 @@ export default function SettingsModal({
                 {modelStatus}
               </p>
             )}
+          </div>
+
+          {/* Mic Recording Mode */}
+          <div>
+            <span className="mb-1.5 block text-xs font-semibold text-slate-200">
+              마이크 수음 모드
+            </span>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setMicMode('speaker')}
+                className={`rounded-xl px-3 py-2 text-left transition ${
+                  micMode === 'speaker'
+                    ? 'bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-500/45'
+                    : 'bg-obsidian-950 text-slate-400 ring-1 ring-slate-800 hover:text-slate-200'
+                }`}
+              >
+                <span className="block text-xs font-semibold">스피커 원음 (권장)</span>
+                <span className="mt-0.5 block text-[10px] opacity-80">
+                  에코·잡음 제거 OFF, 대사 손실 최소화
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setMicMode('voice')}
+                className={`rounded-xl px-3 py-2 text-left transition ${
+                  micMode === 'voice'
+                    ? 'bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-500/45'
+                    : 'bg-obsidian-950 text-slate-400 ring-1 ring-slate-800 hover:text-slate-200'
+                }`}
+              >
+                <span className="block text-xs font-semibold">잡음·에코 억제</span>
+                <span className="mt-0.5 block text-[10px] opacity-80">
+                  주변 소음이 매우 큰 환경용
+                </span>
+              </button>
+            </div>
           </div>
 
           {/* Toggles */}

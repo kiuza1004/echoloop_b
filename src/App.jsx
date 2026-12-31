@@ -58,6 +58,7 @@ export default function App() {
   const [currentTime, setCurrentTime] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [playbackRate, setPlaybackRate] = useState(1.0);
+  const [playbackGain, setPlaybackGain] = useState(() => loadSettings().playbackGain);
   const [voiceFilterEnabled, setVoiceFilterEnabled] = useState(
     () => loadSettings().voiceFilter
   );
@@ -86,6 +87,10 @@ export default function App() {
   const recTimerRef = useRef(null);
   const recChunksRef = useRef([]);
 
+  const playbackAudioCtxRef = useRef(null);
+  const playbackGainNodeRef = useRef(null);
+  const playbackGainRef = useRef(playbackGain);
+
   const loopEnabledRef = useRef(loopEnabled);
   const loopStartRef = useRef(loopStart);
   const loopEndRef = useRef(loopEnd);
@@ -107,6 +112,12 @@ export default function App() {
   useEffect(() => {
     settingsRef.current = settings;
   }, [settings]);
+  useEffect(() => {
+    playbackGainRef.current = playbackGain;
+    if (playbackGainNodeRef.current) {
+      playbackGainNodeRef.current.gain.value = playbackGain;
+    }
+  }, [playbackGain]);
 
   const showToast = useCallback((msg) => {
     setToastMessage(msg);
@@ -149,8 +160,48 @@ export default function App() {
     return () => {
       cleanupRecordingResources();
       revokeAudioUrls();
+      if (playbackAudioCtxRef.current) {
+        playbackAudioCtxRef.current.close().catch(() => {});
+        playbackAudioCtxRef.current = null;
+      }
     };
   }, [cleanupRecordingResources, revokeAudioUrls]);
+
+  const ensurePlaybackAudioGraph = useCallback(async () => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+
+    try {
+      if (!playbackAudioCtxRef.current) {
+        const ctx = new Ctx();
+        playbackAudioCtxRef.current = ctx;
+        const source = ctx.createMediaElementSource(audio);
+        const gainNode = ctx.createGain();
+        gainNode.gain.value = playbackGainRef.current;
+
+        // Safety limiter protects speakers when boosting quiet recordings up to 300%
+        const limiter = ctx.createDynamicsCompressor();
+        limiter.threshold.value = -2;
+        limiter.knee.value = 0;
+        limiter.ratio.value = 20;
+        limiter.attack.value = 0.001;
+        limiter.release.value = 0.05;
+
+        source.connect(gainNode);
+        gainNode.connect(limiter);
+        limiter.connect(ctx.destination);
+
+        playbackGainNodeRef.current = gainNode;
+      }
+      if (playbackAudioCtxRef.current.state === 'suspended') {
+        await playbackAudioCtxRef.current.resume();
+      }
+    } catch {
+      // Fallback cleanly to native <audio> output if Web Audio graph is restricted
+    }
+  }, []);
 
   const activeAudioUrl =
     voiceFilterEnabled && filteredAudioUrl ? filteredAudioUrl : rawAudioUrl;
@@ -393,12 +444,13 @@ export default function App() {
     }
 
     let stream;
+    const useWebRtcFilter = settingsRef.current.micMode === 'voice';
     try {
       stream = await navigator.mediaDevices.getUserMedia({
         audio: {
-          noiseSuppression: true,
-          echoCancellation: true,
-          autoGainControl: true,
+          noiseSuppression: useWebRtcFilter,
+          echoCancellation: useWebRtcFilter,
+          autoGainControl: useWebRtcFilter,
         },
       });
     } catch (err) {
@@ -506,7 +558,7 @@ export default function App() {
     loadAudioAsset(file, file.name, { triggerAutoAnalyze: true });
   };
 
-  const handleTogglePlay = () => {
+  const handleTogglePlay = async () => {
     const audio = audioRef.current;
     if (!audio || !activeAudioUrl) return;
     if (audio.paused) {
@@ -514,6 +566,7 @@ export default function App() {
         audio.currentTime = loopStart;
         setCurrentTime(loopStart);
       }
+      await ensurePlaybackAudioGraph();
       applyPreservesPitch(audio);
       audio.playbackRate = playbackRate;
       audio
@@ -524,6 +577,20 @@ export default function App() {
       audio.pause();
       setIsPlaying(false);
     }
+  };
+
+  const handlePlaybackGainChange = (nextGain) => {
+    const clamped = Math.max(1.0, Math.min(3.0, Math.round(nextGain * 10) / 10));
+    setPlaybackGain(clamped);
+    const nextSettings = { ...settingsRef.current, playbackGain: clamped };
+    setSettings(nextSettings);
+    saveSettings(nextSettings);
+  };
+
+  const handleMicModeChange = (nextMode) => {
+    const nextSettings = { ...settingsRef.current, micMode: nextMode };
+    setSettings(nextSettings);
+    saveSettings(nextSettings);
   };
 
   const handleSeek = (time) => {
@@ -666,6 +733,8 @@ export default function App() {
               currentTime={currentTime}
               isPlaying={isPlaying}
               playbackRate={playbackRate}
+              playbackGain={playbackGain}
+              micMode={settings.micMode}
               loopEnabled={loopEnabled}
               loopStart={loopStart}
               loopEnd={loopEnd}
@@ -674,6 +743,8 @@ export default function App() {
               onTogglePlay={handleTogglePlay}
               onSeek={handleSeek}
               onSpeedChange={setPlaybackRate}
+              onPlaybackGainChange={handlePlaybackGainChange}
+              onMicModeChange={handleMicModeChange}
               onToggleLoop={() => setLoopEnabled((v) => !v)}
               onLoopStartChange={handleLoopStartChange}
               onLoopEndChange={handleLoopEndChange}
